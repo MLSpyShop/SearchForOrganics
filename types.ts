@@ -95,6 +95,12 @@ export interface Product {
   isVegan?: boolean;
   animalIngredientsFound?: string[]; // e.g. ["Dairy / Whey", "Tallow", "Gelatin", "Beeswax", "Egg White"]
   containsAllergens?: string[]; // e.g. ["Dairy", "Gluten", "Soy", "Peanuts", "Eggs"]
+  seoScore?: number;
+  seoMatchReasons?: string[];
+  liveAudited?: boolean;
+  auditedAt?: string;
+  livePrice?: string;
+  liveTitle?: string;
 }
 
 export interface LinkPreviewData {

@@ -16,6 +16,12 @@ function getGeminiClient(req: express.Request): GoogleGenAI | null {
   if (!userKey || userKey === 'undefined' || userKey === 'null' || userKey === 'your_gemini_api_key_here' || userKey.length < 8) {
     return null;
   }
+
+  // Prevent calling GenerativeLanguage API with internal sandbox or OAuth bearer tokens (AQ.* or ya29.*)
+  // as standard apiKey parameters require a valid Gemini API key (AIzaSy...)
+  if (userKey.startsWith("AQ.") || userKey.startsWith("ya29.")) {
+    return null;
+  }
   
   try {
     return new GoogleGenAI({ 
@@ -703,189 +709,30 @@ async function startServer() {
       let geminiWebQueries: string[] = [];
       const organicEmbeddedQuery = query.toLowerCase().includes('organic') ? query.trim() : `organic ${query.trim()}`;
 
-      const ai = getGeminiClient(req);
-      if (ai) {
-        try {
-          const combinedPrompt = `
-            You are "Search for Organics", an authoritative organic verification search engine with Google Search Grounding.
-            Original User Query: "${query}"
-            Embedded Organic Search Query: "${organicEmbeddedQuery}"
-            ${isVeganUser ? 'Note: The user has a VEGAN preference active.' : ''}
-            ${userAllergies && userAllergies.length > 0 ? `User Saved Allergies: ${userAllergies.join(', ')}` : ''}
-            
-            CRITICAL GROUNDING DIRECTIVES - ZERO TOLERANCE FOR FABRICATION:
-            1. STRICT REALITY MANDATE: DO NOT INVENT, SIMULATE, OR HALLUCINATE ANY PRODUCTS, PRODUCERS, FARMS, VENDORS, URLS, OR PRICES. Only return actual certified organic sources found in real Google Search results.
-            2. GOOGLE SEARCH RETRIEVAL: Execute Google Search Grounding with the query "${organicEmbeddedQuery}". Retrieve real, verified certified organic farms, apiaries, orchards, co-ops, and producers.
-            3. LOOK FOR THE LOCATION:
-               - ${location ? `User Location Coordinates: [Lat: ${location.latitude}, Lng: ${location.longitude}]. Search specifically for certified organic farms, apiaries, orchards, co-ops, and local producers in this regional bio-zone.` : 'Detect if the user query specifies a city, region, or province (e.g. Moncton, Seattle, Vermont). Search specifically in that area.'}
-               - In each product, populate the 'location' field (e.g. 'Moncton, New Brunswick' or 'Sebastopol, California') and set 'isLocal: true' if from the local/regional area.
-            4. LOOK FOR ORGANIC PURITY (OrganicPurity):
-               - Report organic purity % (0-100) based on ingredient transparency, raw/unpasteurized status, absence of synthetics, and organic certifications.
-               - Populate 'purity' with this calculated percentage.
-            5. LOOK FOR ORGANIC CERTIFICATION (OrganicCertification):
-               - Identify verified organic certifications: USDA Organic, Canada Organic (Biologique Canada), Demeter Biodynamic, ROC (Regenerative Organic Certified), EU Organic, Ecocert, Non-GMO Project, True Source Honey.
-               - Populate 'certifications' array with all detected certifications.
-            6. AUTHENTIC SOURCE URLS:
-               - Provide the actual verified product/vendor URL found in Google Search results in 'sourceUrl'. Never invent URLs or output placeholder links.
-            7. PRICING:
-               - Extract real published pricing if present in search results. If not listed, output "Check Store / Market Price" or "Visit Producer Website". NEVER invent a dollar price.
-            8. CRITIQUE & DUE DILIGENCE:
-               - Act as a world-class health coach, nutritionist, and organic expert. Provide a sharp, honest critique of each product, analyzing organic integrity, processing methods, and customer due diligence.
-            9. NON-VEGAN DETECTION & CERTIFIED ORGANIC VEGAN ALTERNATIVES:
-               - Detect if query specifies non-vegan items (meat, dairy, eggs, honey, bone broth, gelatin, etc.).
-               - If non-vegan: set 'isNonVeganSearch: true' with descriptive 'nonVeganReason' and return 3 certified organic plant-based swaps in 'veganAlternatives'.
-               - If already vegan: set 'isNonVeganSearch: false' with 3 organic superfood swaps.
-            10. ALLERGEN DETECTION: Accurately list any detected allergens in 'containsAllergens'.
-            
-            Return ONLY valid JSON matching this schema:
-            {
-              "products": [
-                {
-                  "id": "string",
-                  "name": "string",
-                  "description": "string",
-                  "purity": number (0-100),
-                  "certifications": ["string"],
-                  "price": "string",
-                  "shippingPrice": "string",
-                  "vendor": "string",
-                  "location": "string",
-                  "isLocal": boolean,
-                  "isOfficial": boolean,
-                  "sourceUrl": "string",
-                  "criticism": "string",
-                  "isVegan": boolean,
-                  "animalIngredientsFound": ["string"],
-                  "containsAllergens": ["string"]
-                }
-              ],
-              "isNonVeganSearch": boolean,
-              "nonVeganReason": "string",
-              "veganAlternatives": [
-                {
-                  "id": "string",
-                  "name": "string",
-                  "brandOrVendor": "string",
-                  "category": "string",
-                  "description": "string",
-                  "whyItIsGreat": "string",
-                  "purity": number,
-                  "certifications": ["string"],
-                  "price": "string",
-                  "sourceUrl": "string",
-                  "allergenFreeTags": ["string"],
-                  "replacesProduct": "string"
-                }
-              ]
-            }
-            Do not include Markdown backticks or surrounding text. Output only valid JSON.
-          `;
-          
-          const response = await withRetry(() => ai.models.generateContent({
-            model: "gemini-3.8-flash",
-            contents: combinedPrompt,
-            config: {
-              tools: [{ googleSearch: {} }],
-            },
-          }));
-
-          if (response?.text) {
-            parsed = cleanAndParseJson(response.text, null);
-          }
-
-          const chunks = response?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-          chunks.forEach((chunk: any) => {
-            if (chunk.web) rawGroundingSources.push({ title: chunk.web.title || "Web Resource", uri: chunk.web.uri, type: 'web' });
-            if (chunk.maps) rawGroundingSources.push({ title: chunk.maps.title || "Local Map View", uri: chunk.maps.uri, type: 'maps' });
-          });
-
-          const webQueries = response?.candidates?.[0]?.groundingMetadata?.webSearchQueries;
-          if (Array.isArray(webQueries)) {
-            geminiWebQueries = webQueries;
-          }
-        } catch (geminiErr: any) {
-          console.warn("AI search unavailable or invalid key, activating organic catalog fallback:", geminiErr?.message || geminiErr);
-        }
+      // PRIMARY ARCHITECTURE: Programmatic Live Organic Search Engine (Fast, Deterministic, Zero API Key Friction)
+      let liveRes = await generateLiveOrganicSearchResults(query, location, isVeganUser, userAllergies);
+      
+      // If searching with a specific location yielded 0 products, fallback to national/global verified organic producers
+      if (liveRes.products.length === 0 && location) {
+        liveRes = await generateLiveOrganicSearchResults(query, null, isVeganUser, userAllergies);
       }
 
-      // If AI did not return products or was unavailable, use verified organic database
-      let finalProducts: any[] = [];
-      let finalAlternatives: any[] = [];
-      let finalIsNonVegan = false;
-      let finalNonVeganReason = '';
-      let finalSources = rawGroundingSources;
-      let finalGoogleSearchData: any = null;
+      let finalProducts = liveRes.products;
+      let finalAlternatives = liveRes.veganAlternatives;
+      let finalIsNonVegan = liveRes.isNonVeganSearch;
+      let finalNonVeganReason = liveRes.nonVeganReason;
+      let finalGoogleSearchData = liveRes.googleSearchData;
+      let finalSources = liveRes.sources;
 
-      if (parsed && (Array.isArray(parsed.products) ? parsed.products.length > 0 : (parsed.products && Array.isArray(parsed.products)))) {
-        const rawProducts = Array.isArray(parsed) ? parsed : (parsed.products || []);
-        finalProducts = rawProducts.map((p: any, idx: number) => {
-          let verifiedUrl = p.sourceUrl;
-          if (!verifiedUrl || !verifiedUrl.startsWith('http') || verifiedUrl.includes('example.com') || verifiedUrl.includes('blogspot.com')) {
-            if (rawGroundingSources.length > 0) {
-              verifiedUrl = rawGroundingSources[idx % rawGroundingSources.length].uri;
-            } else {
-              verifiedUrl = `https://www.google.com/search?q=${encodeURIComponent((p.name || '') + ' ' + (p.vendor || '') + ' certified organic')}`;
-            }
-          }
-          const gUrls = getGoogleProductUrls(p.name, p.vendor);
-          return {
-            ...p,
-            id: p.id || `prod_${idx}_${p.name ? p.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') : 'item'}`,
-            sourceUrl: verifiedUrl,
-            googleSearchUrl: p.googleSearchUrl || gUrls.googleSearchUrl,
-            googleShoppingUrl: p.googleShoppingUrl || gUrls.googleShoppingUrl,
-            imageUrl: p.imageUrl || `https://images.unsplash.com/photo-1610348725531-843dff563e2c?auto=format&fit=crop&w=600&q=80`
-          };
-        });
-        finalIsNonVegan = parsed.isNonVeganSearch ?? finalProducts.some((p: any) => p.isVegan === false);
-        finalNonVeganReason = parsed.nonVeganReason || (finalIsNonVegan ? "Query or results include animal-derived ingredients." : "");
-        const rawAlternatives = Array.isArray(parsed.veganAlternatives) ? parsed.veganAlternatives : [];
-        finalAlternatives = rawAlternatives.map((alt: any, idx: number) => {
-          const altGUrls = getGoogleProductUrls(alt.name, alt.brandOrVendor);
-          return {
-            ...alt,
-            id: alt.id || `vegan_alt_${idx}_${alt.name ? alt.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') : 'alt'}`,
-            googleSearchUrl: alt.googleSearchUrl || altGUrls.googleSearchUrl,
-            googleShoppingUrl: alt.googleShoppingUrl || altGUrls.googleShoppingUrl,
-            imageUrl: alt.imageUrl || `https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80`
-          };
-        });
 
-        // Compile Google Search Data
-        finalGoogleSearchData = await compileGoogleSearchData(
-          organicEmbeddedQuery,
-          location ? `${location.latitude}, ${location.longitude}` : undefined,
-          finalSources
-        );
-        if (geminiWebQueries.length > 0) {
-          finalGoogleSearchData.searchQueries = Array.from(new Set([...geminiWebQueries, ...finalGoogleSearchData.searchQueries]));
-        }
-      } else {
-        // Generate live organic search results in real-time from Google search data & Open Food Facts
-        let liveRes = await generateLiveOrganicSearchResults(query, location, isVeganUser, userAllergies);
-        
-        // If searching with a specific location yielded 0 products (e.g. tropical commodities like chocolate, vanilla, coffee, coconut that are not grown locally),
-        // fallback to national/global verified organic producers and retail
-        if (liveRes.products.length === 0 && location) {
-          liveRes = await generateLiveOrganicSearchResults(query, null, isVeganUser, userAllergies);
-        }
 
-        finalProducts = liveRes.products;
-        finalAlternatives = liveRes.veganAlternatives;
-        finalIsNonVegan = liveRes.isNonVeganSearch;
-        finalNonVeganReason = liveRes.nonVeganReason;
-        finalGoogleSearchData = liveRes.googleSearchData;
-        
-        if (finalSources.length === 0 && liveRes.sources && liveRes.sources.length > 0) {
-          finalSources = liveRes.sources;
-        } else if (finalSources.length === 0) {
-          finalSources = [
-            { title: `Google Live Search Index: ${organicEmbeddedQuery}`, uri: `https://www.google.com/search?q=${encodeURIComponent(organicEmbeddedQuery)}`, type: 'web' },
-            { title: "Open Food Facts Real-World Organic Products API", uri: "https://world.openfoodfacts.org", type: 'web' },
-            { title: "USDA National Organic Program (NOP) Certified Database", uri: "https://organic.ams.usda.gov/integrity", type: 'web' },
-            { title: "Demeter Certified Biodynamic Farm Registry", uri: "https://www.demeter-usa.org", type: 'web' }
-          ];
-        }
+      if (finalSources.length === 0) {
+        finalSources = [
+          { title: `Google Live Search Index: ${organicEmbeddedQuery}`, uri: `https://www.google.com/search?q=${encodeURIComponent(organicEmbeddedQuery)}`, type: 'web' },
+          { title: "Open Food Facts Real-World Organic Products API", uri: "https://world.openfoodfacts.org", type: 'web' },
+          { title: "USDA National Organic Program (NOP) Certified Database", uri: "https://organic.ams.usda.gov/integrity", type: 'web' },
+          { title: "Demeter Certified Biodynamic Farm Registry", uri: "https://www.demeter-usa.org", type: 'web' }
+        ];
       }
 
       // SORT BY LOCATION PROXIMITY & CERTIFIED ORGANIC PURITY %

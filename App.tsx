@@ -61,6 +61,8 @@ import { VersionLog } from './src/components/VersionLog';
 import { FarmMapExplorer } from './src/components/FarmMapExplorer';
 import { AiNutritionScanner } from './src/components/AiNutritionScanner';
 import { EcoImpactDashboard } from './src/components/EcoImpactDashboard';
+import { LiveSearchLoadingView } from './src/components/LiveSearchLoadingView';
+import { SearchMapView } from './src/components/SearchMapView';
 
 type TabType = 'search' | 'stateOfOrganics' | 'community' | 'scanner' | 'basket' | 'microbiome' | 'usda' | 'csa' | 'carbon' | 'wholesale' | 'swap' | 'devApi' | 'audit' | 'calc' | 'workshops' | 'route' | 'businessPlan' | 'marketingKit' | 'seoReport' | 'intelligence' | 'info' | 'faq' | 'chat' | 'privacy' | 'ownership' | 'sales' | 'affiliate' | 'terms' | 'sitemap' | 'about' | 'contact' | 'certification' | 'partnership' | 'tips' | 'versionLog' | 'farmMap' | 'aiNutrition' | 'ecoImpact';
 
@@ -761,6 +763,18 @@ const ProductCard: FC<{
         <p className="text-gray-500 text-sm mb-5 line-clamp-2 leading-relaxed font-medium">{product.description}</p>
         
         <div className="flex flex-wrap gap-2 mb-6">
+          {product.liveAudited && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-teal-50 text-[9px] font-black text-teal-900 uppercase tracking-wider border border-teal-300 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse" />
+              Live Site Visited & Audited
+            </span>
+          )}
+          {product.seoScore && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-indigo-50 text-[9px] font-black text-indigo-900 uppercase tracking-wider border border-indigo-200">
+              <Sparkles className="w-2.5 h-2.5 text-indigo-600" />
+              SEO Match: {Math.min(100, product.seoScore)}%
+            </span>
+          )}
           {product.isVegan && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-100 text-[9px] font-black text-emerald-900 uppercase tracking-wider border border-emerald-300">
               <Leaf className="w-2.5 h-2.5 text-emerald-700" />
@@ -1249,7 +1263,6 @@ const ApiKeyModal: FC<{
 
   const trimmed = value.trim();
   const isAiStudioKey = trimmed.startsWith("AIzaSy") || trimmed.startsWith("AIza");
-  const isInvalidToken = trimmed.startsWith("AQ.") || trimmed.startsWith("ya29.");
 
   return (
     <div className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-start justify-center z-[100] p-4 animate-in fade-in duration-300 overflow-y-auto" onClick={onClose}>
@@ -1279,13 +1292,6 @@ const ApiKeyModal: FC<{
               <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-1.5 pt-1">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 Valid Google AI Studio key format detected.
-              </p>
-            )}
-
-            {trimmed.length > 0 && isInvalidToken && (
-              <p className="text-[11px] font-bold text-amber-700 flex items-center gap-1.5 pt-1 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                Tokens starting with "AQ." or "ya29." are internal/OAuth credentials, not Gemini API keys. Please copy an API key from Google AI Studio.
               </p>
             )}
 
@@ -1399,6 +1405,7 @@ const App: FC = () => {
   const [googleSearchData, setGoogleSearchData] = useState<GoogleSearchData | null>(null);
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
   const [isOsintModalOpen, setIsOsintModalOpen] = useState(false);
+  const [searchDisplayMode, setSearchDisplayMode] = useState<'list' | 'map'>('list');
 
   useEffect(() => {
     if (user) {
@@ -1555,6 +1562,64 @@ const App: FC = () => {
       setIsNonVeganSearch(response.isNonVeganSearch || false);
       setNonVeganReason(response.nonVeganReason || '');
       setGoogleSearchData(response.googleSearchData || null);
+
+      // Dynamic Search SEO Updates (Document Title, Meta Description, JSON-LD ItemList)
+      if (query && query.trim()) {
+        const cleanQuery = query.trim();
+        const displayQuery = cleanQuery.charAt(0).toUpperCase() + cleanQuery.slice(1);
+        document.title = `${displayQuery} – 100% Certified Organic Results | Search For Organics`;
+        
+        const metaDesc = document.querySelector('meta[name="description"]');
+        if (metaDesc) {
+          metaDesc.setAttribute(
+            'content',
+            `Live audited search results for "${displayQuery}". Discover certified organic producers, verified organic purity percentages, and local farm sources audited live.`
+          );
+        }
+
+        const ogTitle = document.querySelector('meta[property="og:title"]');
+        if (ogTitle) {
+          ogTitle.setAttribute('content', `${displayQuery} – 100% Certified Organic Results | Search For Organics`);
+        }
+
+        // Schema.org dynamic ItemList injection
+        let schemaScript = document.getElementById('dynamic-search-schema') as HTMLScriptElement | null;
+        if (!schemaScript) {
+          schemaScript = document.createElement('script');
+          schemaScript.id = 'dynamic-search-schema';
+          schemaScript.type = 'application/ld+json';
+          document.head.appendChild(schemaScript);
+        }
+        const schemaData = {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: `Certified Organic Results for "${cleanQuery}"`,
+          description: `Live audited organic results for ${cleanQuery} sorted by proximity and organic purity percentage`,
+          numberOfItems: (response.products || []).length,
+          itemListElement: (response.products || []).slice(0, 10).map((prod: Product, idx: number) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            item: {
+              '@type': 'Product',
+              name: prod.name,
+              description: prod.description,
+              image: prod.imageUrl,
+              brand: {
+                '@type': 'Brand',
+                name: prod.vendor || 'Certified Organic Producer'
+              },
+              offers: {
+                '@type': 'Offer',
+                priceCurrency: 'USD',
+                price: prod.price ? prod.price.replace(/[^0-9.]/g, '') || '0.00' : '0.00',
+                availability: 'https://schema.org/InStock',
+                url: prod.sourceUrl || window.location.href
+              }
+            }
+          }))
+        };
+        schemaScript.textContent = JSON.stringify(schemaData);
+      }
 
       if (user) {
         await saveSearchToMemory(user.uid, query, (response.products || []).length);
@@ -1934,19 +1999,9 @@ const App: FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     className="space-y-12"
                 >
-                    {/* Active Loading State */}
+                    {/* Active Loading State with Animated Minutes & Live Crawler Stream */}
                     {isLoading && (
-                        <div className="p-12 text-center bg-white/70 backdrop-blur-sm rounded-[3rem] border border-emerald-100 shadow-sm max-w-xl mx-auto space-y-4 animate-in fade-in duration-300">
-                            <div className="inline-flex p-4 bg-emerald-50 rounded-3xl text-organic-green animate-bounce">
-                                <Search className="w-8 h-8 animate-spin" />
-                            </div>
-                            <h3 className="text-xl font-black text-organic-green-dark uppercase tracking-tight">
-                                Searching Certified Organic Database...
-                            </h3>
-                            <p className="text-xs text-gray-500 font-medium max-w-md mx-auto">
-                                Querying organic certificates, regional co-ops, and Google Search Grounding for "{searchQuery}".
-                            </p>
-                        </div>
+                        <LiveSearchLoadingView searchQuery={searchQuery} />
                     )}
 
                     {/* Empty Search Results After Search */}
@@ -2061,17 +2116,41 @@ const App: FC = () => {
                                     </div>
                                     <p className="text-sm font-black text-gray-400 uppercase tracking-widest mt-1">Found {searchResults.length} verified organic sources</p>
                                 </div>
-                                <div className="flex gap-3">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <div className="flex items-center bg-gray-100 p-1 rounded-2xl border border-gray-200">
+                                        <button
+                                            onClick={() => setSearchDisplayMode('list')}
+                                            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                                                searchDisplayMode === 'list'
+                                                    ? 'bg-white text-organic-green-dark shadow-sm'
+                                                    : 'text-gray-500 hover:text-gray-900'
+                                            }`}
+                                        >
+                                            <Package className="w-3.5 h-3.5" />
+                                            <span>List View</span>
+                                        </button>
+                                        <button
+                                            onClick={() => setSearchDisplayMode('map')}
+                                            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                                                searchDisplayMode === 'map'
+                                                    ? 'bg-organic-green text-white shadow-sm'
+                                                    : 'text-gray-500 hover:text-gray-900'
+                                            }`}
+                                        >
+                                            <MapPin className="w-3.5 h-3.5" />
+                                            <span>Map View</span>
+                                        </button>
+                                    </div>
                                     <button 
                                         onClick={() => exportSearchResultsPDF(filteredProducts)}
-                                        className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-100 rounded-xl text-[10px] font-black uppercase tracking-widest hover:border-organic-green hover:text-organic-green transition-all shadow-sm"
+                                        className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-100 rounded-xl text-[10px] font-black uppercase tracking-widest hover:border-organic-green hover:text-organic-green transition-all shadow-sm"
                                     >
                                         <FileText className="w-4 h-4" />
                                         Export PDF
                                     </button>
                                     <button 
                                         onClick={() => exportSearchResultsHTML(filteredProducts)}
-                                        className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-100 rounded-xl text-[10px] font-black uppercase tracking-widest hover:border-organic-green hover:text-organic-green transition-all shadow-sm"
+                                        className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-100 rounded-xl text-[10px] font-black uppercase tracking-widest hover:border-organic-green hover:text-organic-green transition-all shadow-sm"
                                     >
                                         <Globe className="w-4 h-4" />
                                         Export HTML
@@ -2079,16 +2158,25 @@ const App: FC = () => {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                                {filteredProducts.map(product => (
-                                    <ProductCard 
-                                        key={product.id} 
-                                        product={product} 
-                                        onClick={() => setSelectedProduct(product)} 
-                                        onOpenPreview={(url, title) => setActiveLinkPreview({ url, title })}
-                                    />
-                                ))}
-                            </div>
+                            {searchDisplayMode === 'list' ? (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+                                    {filteredProducts.map(product => (
+                                        <ProductCard 
+                                            key={product.id} 
+                                            product={product} 
+                                            onClick={() => setSelectedProduct(product)} 
+                                            onOpenPreview={(url, title) => setActiveLinkPreview({ url, title })}
+                                        />
+                                    ))}
+                                </div>
+                            ) : (
+                                <SearchMapView 
+                                    products={filteredProducts}
+                                    userLocation={userLocation}
+                                    onSelectProduct={(product) => setSelectedProduct(product)}
+                                    onOpenPreview={(url, title) => setActiveLinkPreview({ url, title })}
+                                />
+                            )}
 
                             {/* 3 Vegan Alternatives Section for Non-Vegan Search (Placed after organic search results) */}
                             {veganAlternatives.length > 0 && (

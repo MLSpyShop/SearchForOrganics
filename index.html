@@ -4,39 +4,75 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
-    <!-- Primary Meta Tags -->
-    <title>Search For Organics - Certified Organic Search Engine</title>
-    <meta name="title" content="Search For Organics - Certified Organic Search Engine" />
-    <meta name="description" content="A third party app released by marielandryspyshop.com (a division of landryindustries.ca). The official search engine for discovering certified organic products and services at SearchForOrganics.com." />
-    <meta name="keywords" content="Search For Organics, certified organic, USDA organic, EU organic, sustainable shopping, organic purity, eco-friendly products" />
-    <meta name="author" content="marielandryspyshop.com" />
+    <!-- Primary SEO Meta Tags -->
+    <title>Search For Organics – Certified Organic Search Engine & Directory</title>
+    <meta name="title" content="Search For Organics – Certified Organic Search Engine & Directory" />
+    <meta name="description" content="Discover verified certified organic foods, produce, local farms, and eco-certified producers. Sorted by location proximity and 100% organic purity percentage." />
+    <meta name="keywords" content="organic search engine, certified organic, USDA organic, Canada organic, Demeter biodynamic, organic purity, non-GMO, organic farms, local organic food" />
+    <meta name="author" content="Search For Organics (marielandryspyshop.com)" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <link rel="canonical" href="https://searchfororganics.com/" />
 
-    <!-- Open Graph / Facebook -->
+    <!-- Open Graph / Facebook / LinkedIn / Slack -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://SearchForOrganics.com/" />
-    <meta property="og:title" content="Search For Organics - Certified Organic Search Engine" />
-    <meta property="og:description" content="A third party app released by marielandryspyshop.com (a division of landryindustries.ca). The official search engine for discovering certified organic products and services at SearchForOrganics.com." />
-    <meta property="og:image" content="https://picsum.photos/seed/organic-search/1200/630" />
+    <meta property="og:url" content="https://searchfororganics.com/" />
+    <meta property="og:title" content="Search For Organics – Certified Organic Search Engine & Directory" />
+    <meta property="og:description" content="Discover verified certified organic foods, produce, local farms, and eco-certified producers. Sorted by location proximity and 100% organic purity percentage." />
+    <meta property="og:site_name" content="Search For Organics" />
+    <meta property="og:image" content="https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=1200&h=630&q=85" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Fresh certified organic vegetables and farm produce harvest" />
 
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://SearchForOrganics.com/" />
-    <meta property="twitter:title" content="Search For Organics - Certified Organic Search Engine" />
-    <meta property="twitter:description" content="A third party app released by marielandryspyshop.com (a division of landryindustries.ca). The official search engine for discovering certified organic products and services at SearchForOrganics.com." />
-    <meta property="twitter:image" content="https://picsum.photos/seed/organic-search/1200/630" />
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://searchfororganics.com/" />
+    <meta name="twitter:title" content="Search For Organics – Certified Organic Search Engine & Directory" />
+    <meta name="twitter:description" content="Discover verified certified organic foods, produce, local farms, and eco-certified producers. Sorted by location proximity and 100% organic purity percentage." />
+    <meta name="twitter:image" content="https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=1200&h=630&q=85" />
 
-    <!-- JSON-LD Initial Structured Data -->
+    <!-- Schema.org JSON-LD Structured Data: WebSite with SearchAction -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "Search For Organics",
-        "url": "https://SearchForOrganics.com/",
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": "https://SearchForOrganics.com/?q={search_term_string}",
-          "query-input": "required name=search_term_string"
-        }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://searchfororganics.com/#website",
+            "url": "https://searchfororganics.com/",
+            "name": "Search For Organics",
+            "description": "The official search engine for discovering certified organic products, local farms, and purity ratings.",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": "https://searchfororganics.com/?q={search_term_string}"
+              },
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://searchfororganics.com/#webapp",
+            "name": "Search For Organics Engine",
+            "applicationCategory": "HealthAndFitnessApplication",
+            "operatingSystem": "All",
+            "url": "https://searchfororganics.com/",
+            "description": "AI-powered certified organic verification engine sorting agricultural products by location proximity and organic purity percentage.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://searchfororganics.com/#organization",
+            "name": "Search For Organics",
+            "url": "https://searchfororganics.com/",
+            "logo": "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80"
+          }
+        ]
       }
     </script>
 
